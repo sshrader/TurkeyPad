@@ -77,7 +77,7 @@
     function norm(a){while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a}
     function step(dt){
       time+=dt;
-      // everyone wanders slowly round the park, stops now and then for a good cry, and keeps out of the pond and each other's way
+      // everyone wanders slowly round the park, stops now and then to enjoy the view, and keeps out of the pond and each other's way
       st.forEach(function(a){
         var dx=a.tx-a.x,dz=a.tz-a.z,d=Math.hypot(dx,dz)||1,sx=dx/d,sz=dz/d;
         OBS.forEach(function(o){var ox=a.x-o[0],oz=a.z-o[1],od=Math.hypot(ox,oz)||1,r=o[2]+2.4;if(od<r){var k=(r-od)/r*6;sx+=ox/od*k;sz+=oz/od*k}});
@@ -92,52 +92,53 @@
         a.gait+=a.v*dt*1.6;
         var stt=a.pause>0?'aim':'walk',dat=a.o.data;
         var tp=MechPose.target(dat,stt,time+a.ph,0);a.pose=a.pose?MechPose.blend(a.pose,tp,Math.min(1,dt*6)):tp;a.run=0;
-        // tears fall from the face
-        a.tears+=dt*(a.pause>0?9:4);
+        // warm sparkles drift up from the face
+        a.tears+=dt*(a.pause>0?2.5:1.2);
         while(a.tears>1){a.tears-=1;var fc=a.o.data.face||{y:20,z:22,x:3},sp2=S*1.1/(a.o.data.zoom||1),cyw=Math.cos(a.yaw),syw=Math.sin(a.yaw),lx=(rr()<.5?-1:1)*fc.x*sp2,lz=(fc.z-16+1.2)*sp2;
-          puffs.push({x:a.x+cyw*lx+syw*lz,y:(fc.y-.5)*sp2+.5*sp2,z:a.z-syw*lx+cyw*lz,vy:0,t:time,c:[.56,.83,1]})}
+          puffs.push({x:a.x+cyw*lx+syw*lz,y:(fc.y-.5)*sp2+.5*sp2,z:a.z-syw*lx+cyw*lz,vy:0,t:time,c:[1,.78,.35]})}
       });
-      puffs=puffs.filter(function(q){q.vy+=dt*9;q.y-=q.vy*dt;if(q.y<.1){return false}return true});
+      puffs=puffs.filter(function(q){q.vy+=dt*1.2;q.y+=q.vy*dt*.5;return time-q.t<1.4});
     }
     function tree(x,z,s,t,k){var sw=Math.sin(t*.8+k)*.04*s;
-      bx(x,.02,z,5.2*s,.03,5.2*s,[.08,.2,.14]);
+      bx(x,.02,z,5.2*s,.03,5.2*s,[.36,.2,.08]);
       bx(x,1.2*s,z,.9*s,2.4*s,.9*s,[.28,.2,.15]);
-      bx(x+sw,3.3*s,z,4.6*s,1.7*s,4.6*s,[.1,.32,.22]);bx(x+sw*1.5,4.7*s,z,3.6*s,1.5*s,3.6*s,[.14,.4,.27]);bx(x+sw*2,5.8*s,z,2.3*s,1.2*s,2.3*s,[.18,.46,.32])}
+      var F=[[[.7,.26,.1],[.86,.42,.12],[.95,.62,.18]],[[.78,.4,.1],[.92,.62,.16],[.98,.78,.3]],[[.5,.16,.08],[.72,.28,.1],[.88,.46,.14]]][k%3];
+      bx(x+sw,3.3*s,z,4.6*s,1.7*s,4.6*s,F[0]);bx(x+sw*1.5,4.7*s,z,3.6*s,1.5*s,3.6*s,F[1]);bx(x+sw*2,5.8*s,z,2.3*s,1.2*s,2.3*s,F[2])}
     function frame(){
       var w=canvas.clientWidth||canvas.width,h=canvas.clientHeight||canvas.height,dpr=Math.min(window.devicePixelRatio||1,2),cw=Math.max(2,Math.round(w*dpr)),ch=Math.max(2,Math.round(h*dpr));
       if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
-      gl.viewport(0,0,cw,ch);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.clearColor(.1,.15,.2,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.viewport(0,0,cw,ch);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.clearColor(.62,.36,.2,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       var t=time,asp=cw/ch,narrow=asp<.9;
       // high camera looking steeply down, drifting slowly
       var cx=Math.sin(t*.2)*2.5,eye=[cx,(narrow?24:15),(narrow?44:31)+Math.cos(t*.15)*.8],tgt=[cx,(narrow?3:3.4),2.5];
       gl.uniformMatrix4fv(uVP,false,mul(persp(narrow?44:36,asp,.5,260),look(eye,tgt)));
-      var WOOD=[.34,.3,.28],RAIL=[.58,.6,.64];
-      // a soaked lawn, a wet gravel path, and clouds drifting over
-      bx(0,-.2,0,AX*2+34,.2,AZ*2+26,[.13,.28,.2]);
-      for(var gx=-20;gx<=20;gx+=4)bx(gx,-.02,0,2,.04,AZ*2+22,[.16,.33,.24]);
-      bx(0,.03,0.5,AX*2+10,.05,3.6,[.42,.43,.45]);bx(7,.035,0,3.6,.05,AZ*2+20,[.42,.43,.45]);
-      for(var c=0;c<3;c++){var cxs=((t*(.7+c*.4)+c*18)%(AX*2+30))-AX-15;bx(cxs,.06,-4+c*6,10,.02,5,[.09,.2,.15])}
-      // puddles on the path
-      [[-2,.5,3,1.6],[12,0.5,2.4,1.4],[7,-5,2,2.6],[7,6,2.2,2.2]].forEach(function(q,i){bx(q[0],.06,q[1],q[2],.02,q[3],[.24,.34,.5]);var u=(t*.8+i*.37)%1;bx(q[0]+Math.sin(i*3)*.4,.08,q[1],q[2]*u*.9,.02,q[3]*u*.9,[.5,.62,.8])});
-      // the pond, with rain rings
-      bx(-11,.02,3.5,9.4,.04,8,[.2,.22,.2]);bx(-11,.05,3.5,8.2,.04,6.8,[.17,.28,.45]);bx(-11,.05,3.5,6.4,.04,5.2,[.2,.32,.5]);
+      var WOOD=[.4,.26,.14],RAIL=[.62,.44,.26];
+      // a golden lawn, a dirt path, and cloud shadows drifting over
+      bx(0,-.2,0,AX*2+34,.2,AZ*2+26,[.5,.4,.15]);
+      for(var gx=-20;gx<=20;gx+=4)bx(gx,-.02,0,2,.04,AZ*2+22,[.56,.45,.17]);
+      bx(0,.03,0.5,AX*2+10,.05,3.6,[.62,.46,.28]);bx(7,.035,0,3.6,.05,AZ*2+20,[.62,.46,.28]);
+      for(var c=0;c<3;c++){var cxs=((t*(.7+c*.4)+c*18)%(AX*2+30))-AX-15;bx(cxs,.06,-4+c*6,10,.02,5,[.42,.32,.12])}
+      // piles of fallen leaves on the path
+      [[-2,.5,3,1.6],[12,0.5,2.4,1.4],[7,-5,2,2.6],[7,6,2.2,2.2]].forEach(function(q,i){bx(q[0],.07,q[1],q[2],.12,q[3],[.78,.34,.1]);bx(q[0]+Math.sin(i*3)*.4,.14,q[1],q[2]*.6,.1,q[3]*.6,[.92,.62,.16])});
+      // the pond, with gentle rings
+      bx(-11,.02,3.5,9.4,.04,8,[.3,.2,.1]);bx(-11,.05,3.5,8.2,.04,6.8,[.3,.5,.62]);bx(-11,.05,3.5,6.4,.04,5.2,[.36,.58,.7]);
       for(var k=0;k<5;k++){var u2=(t*.9+k*.21)%1,px=-11+Math.sin(k*2.3)*2.8,pz=3.5+Math.cos(k*1.7)*2.2;bx(px,.09,pz,.4+u2*2.2,.03,.4+u2*1.5,[.5*(1-u2)+.2,.62*(1-u2)+.3,.8*(1-u2)+.5])}
-      bx(-13.4,.09,5,1.1,.04,1.1,[.14,.4,.26]);bx(-9,.09,1.6,1,.04,1,[.14,.4,.26]);
-      // limp flowers
-      FL.forEach(function(f){var sw=Math.sin(t*1.2+f.p)*.05;bx(f.x,.18,f.z,.08,.36,.08,[.14,.34,.2]);bx(f.x+.25+sw,.34,f.z,.38,.2,.38,[f.c[0]*.55,f.c[1]*.55,f.c[2]*.6])});
-      // weathered fence, trees and bushes round the edge
+      bx(-13.4,.09,5,1.1,.04,1.1,[.8,.4,.1]);bx(-9,.09,1.6,1,.04,1,[.9,.6,.15]);
+      // fallen leaves and tiny gourds
+      FL.forEach(function(f){var sw=Math.sin(t*1.2+f.p)*.05;var lc=[[.85,.35,.1],[.92,.55,.12],[.95,.72,.2],[.7,.25,.1]][(f.x*7|0)&3];bx(f.x+sw,.06,f.z,.4,.04,.3,lc)});
+      // wooden fence, trees and bushes round the edge
       for(var x=-AX-1;x<=AX+1;x+=2.6){bx(x,.55,-AZ-1.4,.3,1.1,.3,WOOD);bx(x,.55,AZ+1.4,.3,.9,.3,WOOD)}
       for(var z=-AZ-1;z<=AZ+1;z+=2.6){bx(-AX-1.4,.55,z,.3,1.1,.3,WOOD);bx(AX+1.4,.55,z,.3,1.1,.3,WOOD)}
       bx(0,.8,-AZ-1.4,AX*2+3,.14,.12,RAIL);bx(0,.4,-AZ-1.4,AX*2+3,.14,.12,RAIL);bx(-AX-1.4,.8,0,.12,.14,AZ*2+3,RAIL);bx(AX+1.4,.8,0,.12,.14,AZ*2+3,RAIL);bx(0,.6,AZ+1.4,AX*2+3,.14,.12,RAIL);
       [[-15,-AZ-4.5,1.5],[-8,-AZ-5,1.25],[1,-AZ-4.6,1.6],[9,-AZ-5,1.3],[16,-AZ-4.4,1.5],[-AX-4.5,-2,1.3],[-AX-5,6,1.5],[AX+4.5,-1,1.5],[AX+5,7,1.25]].forEach(function(q,i){tree(q[0],q[1],q[2],t,i)});
       tree(OBS[1][0],OBS[1][1],1.15,t,0);tree(OBS[2][0],OBS[2][1],.95,t,2);
-      [[-6,AZ+3.4],[12,AZ+3.2],[-16,AZ+3.5]].forEach(function(q){bx(q[0],.8,q[1],2.6,1.6,2.2,[.1,.32,.2]);bx(q[0]+.5,1.7,q[1],1.6,.9,1.4,[.16,.4,.26])});
-      // an empty bench and a forgotten umbrella
-      bx(3,.7,AZ-.4,4.2,.25,1.1,WOOD);bx(3,1.35,AZ-.95,4.2,1,.2,WOOD);bx(1.2,.35,AZ-.4,.3,.7,1,[.2,.22,.28]);bx(4.8,.35,AZ-.4,.3,.7,1,[.2,.22,.28]);
-      bx(-5,.18,7,3.4,.3,2.6,[.22,.28,.55]);bx(-5,.4,7,2.2,.25,1.6,[.28,.36,.66]);bx(-2.9,.12,7.4,2.2,.1,.1,[.2,.2,.24]);
-      // tears falling to the grass
+      [[-6,AZ+3.4],[12,AZ+3.2],[-16,AZ+3.5]].forEach(function(q){bx(q[0],.8,q[1],2.6,1.6,2.2,[.7,.3,.1]);bx(q[0]+.5,1.7,q[1],1.6,.9,1.4,[.88,.5,.14])});
+      // a bench and a stack of pumpkins
+      bx(3,.7,AZ-.4,4.2,.25,1.1,WOOD);bx(3,1.35,AZ-.95,4.2,1,.2,WOOD);bx(1.2,.35,AZ-.4,.3,.7,1,[.34,.24,.14]);bx(4.8,.35,AZ-.4,.3,.7,1,[.34,.24,.14]);
+      bx(-5,.5,7,1.6,1,1.6,[.92,.45,.1]);bx(-3.4,.4,7.4,1.3,.8,1.3,[.85,.36,.08]);bx(-4.4,1.4,7,1.1,.8,1.1,[.95,.55,.14]);bx(-4.4,2,7,.2,.35,.2,[.25,.5,.18]);
+      // sparkles floating up
       puffs.forEach(function(q){draw(box,trs(q.x,q.y,q.z,0,0,.22,.4,.22),{col:q.c,emit:true,boost:.9})});
-      // the pets: each wears a little marker, blue for the sweet and violet for the savory
+      // the dishes wander the park
       st.forEach(function(a,i){
         var bob=Math.abs(Math.sin(a.gait))*(.1+.25*a.run)*Math.min(1,a.v*.4),roll=Math.sin(t*7+a.ph)*.02*Math.min(1,a.v*.4);
         var sp=a.o.data&&a.o.data.pet?S*1.1/(a.o.data.zoom||1):S;
@@ -146,8 +147,8 @@
         
         
       });
-      // rain, over everything
-      for(var rI=0;rI<150;rI++){var rx=((rI*37.7)%(AX*2+16))-AX-8,rz=((rI*53.3)%(AZ*2+14))-AZ-7,ry=16-((t*13+rI*2.3)%16);bx(rx+(16-ry)*.12,ry,rz,.05,.9,.05,[.65,.8,1])}
+      // falling leaves, over everything
+      for(var rI=0;rI<150;rI++){var rx=((rI*37.7)%(AX*2+16))-AX-8,rz=((rI*53.3)%(AZ*2+14))-AZ-7,ry=16-((t*3.2+rI*2.3)%16);var lc2=[[.85,.35,.1],[.92,.55,.12],[.95,.72,.2],[.7,.25,.1]][rI&3];bx(rx+Math.sin(t*1.4+rI)*1.2+(16-ry)*.12,ry,rz,.28,.05,.2,lc2)}
     }
     function start(){var t0=performance.now();last=t0;
       // time the very first frame, forced to finish: a device this slow gets the 2D intro instead

@@ -245,9 +245,49 @@ function pngFor(model, key, size) {
   if (!b) { b = iso.renderPng(model, { size }); picCache.set(k, b); if (picCache.size > 120) picCache.delete(picCache.keys().next().value); }
   return b;
 }
-const png = (slot, secret, size) => pngFor(agentVoxels(slot, secret), 'a' + secret + ':' + slot, size || 512);
-const founderPng = (size) => pngFor(founderVoxels(), 'turkey', size || 512);
-
+// ---- the soft-lit pictures: drawn once by realistic.js, then kept on disk so a restart never redraws them ----
+const real = require('./realistic'), fs = require('fs'), path = require('path'), os = require('os');
+const RENDER_VERSION = 'r1';
+let cacheDir = null;
+function renderDir() {
+  if (cacheDir) return cacheDir;
+  const base = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : os.tmpdir());
+  cacheDir = path.join(base, 'render-cache');
+  try { fs.mkdirSync(cacheDir, { recursive: true }); } catch (e) { cacheDir = path.join(os.tmpdir(), 'turkeypad-render'); try { fs.mkdirSync(cacheDir, { recursive: true }); } catch (e2) { /* memory only */ } }
+  return cacheDir;
+}
+function cachedFile(species, look, acc, bg, size) {
+  return path.join(renderDir(), crypto.createHash('sha1').update([RENDER_VERSION, species, JSON.stringify(look), acc, bg].join('|')).digest('hex').slice(0, 16) + '-' + size + '.png');
+}
+// returns the finished picture, or null when it is not drawn yet and wait is false
+function realPng(species, look, acc, bg, size, wait) {
+  const f = cachedFile(species, look, acc, bg, size);
+  try { return fs.readFileSync(f); } catch (e) { /* not drawn yet */ }
+  if (!wait) return null;
+  const b = real.render(species, look, acc, bg, size);
+  try { fs.writeFileSync(f, b); } catch (e) { /* keep going without the cache */ }
+  return b;
+}
+const FLAG_BG = '#4a2a14';
+// Full size (512) is always the soft-lit picture. Smaller ones use it once drawn, and the cube picture until then.
+function png(slot, secret, size) {
+  size = size || 512;
+  const t = traitsFor(slot, secret), look = SPECIES[t.team][t.species].looks[t.look], bg = BGS[t.team][t.bg];
+  return realPng(t.species, look, t.acc, bg, size, size === 512) || pngFor(agentVoxels(slot, secret), 'a' + secret + ':' + slot, size);
+}
+function founderPng(size) {
+  size = size || 512;
+  return realPng('turkey', null, 'none', FLAG_BG, size, size === 512) || pngFor(founderVoxels(), 'turkey', size);
+}
+// draws every picture the site shows, so no visitor has to wait for one (run in a separate process)
+function prewarm(total, secret) {
+  const sizes = [512, 384, 180, 64];
+  for (const sz of sizes) realPng('turkey', null, 'none', FLAG_BG, sz, true);
+  for (let i = 0; i < total; i++) {
+    const t = traitsFor(i, secret), look = SPECIES[t.team][t.species].looks[t.look], bg = BGS[t.team][t.bg];
+    for (const sz of sizes) realPng(t.species, look, t.acc, bg, sz, true);
+  }
+}
 
 // a pumpkin, as runs of cubes on a 64 x 64 grid, for the locked tiles and the logo
 const SHAPE_ON = (x, y) => {
@@ -261,4 +301,4 @@ function silhouette() {
   return runs;
 }
 
-module.exports = { png, founderPng, silhouette, traitsFor, agentFor, agentVoxels, founderVoxels, ROLES, ABILITIES, SPECIES, W, H, D };
+module.exports = { prewarm, png, founderPng, silhouette, traitsFor, agentFor, agentVoxels, founderVoxels, ROLES, ABILITIES, SPECIES, W, H, D };

@@ -595,5 +595,8 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-if (require.main === module) server.listen(PORT, '0.0.0.0', () => console.log('TurkeyPad listening on ' + PORT + ', data in ' + DATA_DIR));
+if (require.main === module) server.listen(PORT, '0.0.0.0', () => {
+  console.log('TurkeyPad listening on ' + PORT + ', data in ' + DATA_DIR);
+  try { const w = require('child_process').fork(path.join(__dirname, 'prewarm.js'), [], { env: process.env }); w.on('error', () => {}); w.send({ total: cfg().total, secret: imageSecret() }); } catch (e) { console.error('could not start the picture warm-up:', e.message); }
+});
 module.exports = server;
